@@ -65,7 +65,7 @@ def parse_blob(blob) -> str:
 
 
 def process_raw_to_json(bucket_name: str = config.GCS_BUCKET_NAME) -> int:
-    """Parse every raw file (any format) and write it as a processed JSON
+    """Parse every raw file (any format) and write it as a processed  JSON
     record in GCS. Returns how many records were written.
 
     The record holds exactly what load_processed_documents_from_gcs() reads

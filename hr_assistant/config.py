@@ -52,7 +52,8 @@ QDRANT_NOISY_COLLECTION_NAME = os.getenv("QDRANT_NOISY_COLLECTION_NAME", "hr_pol
 # gemini-2.5-flash retires ~2026-10-20 (verified Sept 2026) — set
 # LLM_MODEL_NAME to a Gemini 3.x Flash model before then. Current IDs:
 # https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions
-LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "gemini-2.5-flash")
+LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "gemini-3.5-flash-lite")
+
 
 # jina-embeddings-v2-base-en: 768-dim, English. Changing it changes the
 # vector dimension, so it also needs `python ingest.py --force`.
