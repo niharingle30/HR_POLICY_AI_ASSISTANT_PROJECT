@@ -1,4 +1,12 @@
-"""18 · app.py — Streamlit chat UI.
+"""23 · app.py — Streamlit chat UI with secure pipeline.
+
+Features:
+- Conversation history
+- Independent conversation threads
+- Input and output guardrails
+- Semantic cache integration
+- Suggested questions
+- Feedback buttons
 
 Run with: streamlit run app.py
 """
@@ -7,8 +15,14 @@ import uuid
 import logging
 import streamlit as st
 
+from hr_assistant import config
 from hr_assistant.logging_config import configure_logging
-from hr_assistant.pipeline import ask, build_hr_assistant
+from hr_assistant.pipeline import (
+    INPUT_BLOCKED_MESSAGE,
+    OUTPUT_BLOCKED_MESSAGE,
+    ask,
+    build_hr_assistant,
+)
 from hr_assistant.tracing import check_langsmith_tracing
 
 
@@ -29,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------
-# Initialize Agent
+# Initialize Agent and Cache
 # --------------------------------------------------
 
 @st.cache_resource(
@@ -39,7 +53,7 @@ def get_agent():
     return build_hr_assistant()
 
 
-agent = get_agent()
+agent, cache = get_agent()
 
 
 # --------------------------------------------------
@@ -121,6 +135,12 @@ with st.sidebar:
 
     st.subheader("Assistant Status")
     st.success("Assistant initialized")
+
+    st.subheader("🛡️ Security")
+
+    st.info(
+        f"Guardrail Provider: {config.GUARDRAIL_PROVIDER}"
+    )
 
     st.subheader("Knowledge Base")
     st.info("Company HR Policies")
@@ -216,9 +236,20 @@ for index, message in enumerate(messages):
 
     with st.chat_message(message["role"]):
 
-        st.markdown(message["content"])
+        if (
+            message["role"] == "assistant"
+            and message["content"] == OUTPUT_BLOCKED_MESSAGE
+        ):
+            st.warning(message["content"])
 
-        if message["role"] == "assistant":
+        else:
+            st.markdown(message["content"])
+
+        # Feedback only for normal assistant responses
+        if (
+            message["role"] == "assistant"
+            and message["content"] != OUTPUT_BLOCKED_MESSAGE
+        ):
 
             st.feedback(
                 "thumbs",
@@ -248,53 +279,70 @@ if question:
 
     thread_id = st.session_state.thread_id
 
-    # Create history entry only after the first question
-    if thread_id not in st.session_state.conversations:
-
-        title = (
-            question[:35] + "..."
-            if len(question) > 35
-            else question
-        )
-
-        st.session_state.conversations[thread_id] = {
-            "title": title,
-            "messages": []
-        }
-
-    messages = st.session_state.conversations[
-        thread_id
-    ]["messages"]
-
-    # Store user message
-    messages.append({
-        "role": "user",
-        "content": question
-    })
-
     with st.chat_message("user"):
         st.markdown(question)
 
-    # Generate assistant response
     with st.chat_message("assistant"):
 
         try:
 
             with st.spinner("Searching HR policies..."):
 
+                # Execute the secure, cached RAG pipeline
                 answer = ask(
                     agent,
+                    cache,
                     question,
                     thread_id=thread_id
                 )
 
-            # Store assistant response
-            messages.append({
-                "role": "assistant",
-                "content": answer
-            })
+            # Display guardrail warnings
+            if answer in (
+                INPUT_BLOCKED_MESSAGE,
+                OUTPUT_BLOCKED_MESSAGE
+            ):
+                st.warning(answer)
 
-            st.rerun()
+            else:
+                st.markdown(answer)
+
+            # Input-blocked requests must not be saved
+            # in conversation history.
+            if answer != INPUT_BLOCKED_MESSAGE:
+
+                # Create conversation only after input
+                # guardrail has accepted the question.
+                if thread_id not in st.session_state.conversations:
+
+                    title = (
+                        question[:35] + "..."
+                        if len(question) > 35
+                        else question
+                    )
+
+                    st.session_state.conversations[thread_id] = {
+                        "title": title,
+                        "messages": []
+                    }
+
+                messages = st.session_state.conversations[
+                    thread_id
+                ]["messages"]
+
+                # Store accepted user message
+                messages.append({
+                    "role": "user",
+                    "content": question
+                })
+
+                # Store normal response, cache response,
+                # or output-blocked warning.
+                messages.append({
+                    "role": "assistant",
+                    "content": answer
+                })
+
+                st.rerun()
 
         except Exception:
 
