@@ -1,5 +1,8 @@
 # HR Policy AI Assistant | Secure Agentic RAG on Google Cloud
 
+
+Deployed Project on GCP: https://hr-rag-assistant-672942369960.us-central1.run.app/
+
 An end-to-end, cloud-deployed HR policy assistant that answers employee questions using retrieval-augmented generation (RAG). The system combines hybrid retrieval, semantic re-ranking, conversational memory, security guardrails, semantic caching, model fallback and LLM-based evaluation to deliver grounded answers with source citations.
 
 **Stack:** Python · LangChain · LangGraph · Streamlit · Qdrant · Jina AI · Vertex AI Gemini · Groq · LiteLLM · LangSmith · Google Cloud · Docker
@@ -197,12 +200,7 @@ docker push "$IMAGE"
 ### 4. Deploy the image to Cloud Run
 
 ```bash
-gcloud run deploy "$SERVICE" \
-  --image "$IMAGE" \
-  --region "$REGION" \
-  --port 8080 \
-  --service-account "$RUNTIME_SA" \
-  --no-allow-unauthenticated
+ gcloud run deploy hr-rag-assistant --project= <project id> --region= <region> --allow-unauthenticated --env-vars-file=deploy.env.yaml --source=.
 ```
 
 This example keeps the Cloud Run service private by default. Configure authorized access and the application's runtime settings before opening the service URL. Grant the runtime service account only the permissions required for Vertex AI, Model Armor, GCS (if used at runtime) and the relevant secrets. Keep ingestion permissions separate where possible. Cloud services and external APIs may incur charges.
@@ -217,17 +215,5 @@ This example keeps the Cloud Run service private by default. Configure authorize
 | `python ingest.py --noisy-only` | Ingest noisy demonstration corpus only |
 | `python main.py` | CLI demonstration |
 | `streamlit run app.py` | Launch chat UI |
-| `python -m hr_assistant.tracing` | Check tracing configuration |
 | `langgraph dev` | Launch LangGraph Studio |
 
-## Repository organization
-
-The original project is organized into numbered modules covering configuration, prompts, logging, document loading, processing, splitting, embeddings, vector storage, ingestion, re-ranking, tools, LLM configuration, agent orchestration, pipeline execution and tracing under `hr_assistant/`. Entry points include `ingest.py`, `main.py`, `app.py` and `studio_graph.py`.
-
-| Branch | Scope |
-| --- | --- |
-| `basic-rag` | Core ingestion, retrieval and agent pipeline |
-| `security` | Guardrails, scope filtering, semantic cache, evaluation, red-team testing and fallback |
-| `deployment` | Containerized cloud deployment and employee access |
-
-See `docs/` for module-level documentation and `commands.md` for provisioning commands where available. This README describes the combined deployment-stage architecture rather than the basic branch alone.
